@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1F2A44">
+<title>Radar de postulaciones</title>
+<style>
+  :root {
+    --navy: #1F2A44;
+    --go: #1E7B4C;
+    --revisar: #B7791F;
+    --nogo: #B03A2E;
+    --fondo: #EEF1F5;
+    --borde: #D6DCE5;
+    --texto: #1C2333;
+    --suave: #5B6577;
+    --go-bg: #E6F3EC;
+    --revisar-bg: #FBF1E1;
+    --nogo-bg: #F8E7E5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    background: var(--fondo); color: var(--texto); font-size: 15px; line-height: 1.4;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--navy); }
+  .oculto { display: none !important; }
+
+  /* ---------- Encabezado ---------- */
+  header {
+    background: var(--navy); color: #fff; padding: 12px 16px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 20;
+  }
+  header h1 { font-size: 18px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header small { opacity: .75; font-size: 12px; display: block; font-weight: normal; }
+  .btn-h {
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff;
+    border-radius: 6px; padding: 7px 11px; cursor: pointer; font-size: 14px;
+  }
+  .btn-h:hover { background: rgba(255,255,255,.22); }
+
+  /* ---------- Barra de herramientas ---------- */
+  .barra { padding: 12px 16px 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .segmentado { display: inline-flex; border: 1px solid var(--navy); border-radius: 6px; overflow: hidden; }
+  .segmentado button { background: #fff; border: 0; padding: 7px 14px; cursor: pointer; color: var(--navy); }
+  .segmentado button.activo { background: var(--navy); color: #fff; }
+  .barra input[type=search], .barra select {
+    border: 1px solid var(--borde); border-radius: 6px; padding: 7px 9px; background: #fff; min-width: 0;
+  }
+  .barra input[type=search] { flex: 1 1 200px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 8px; align-items: center; }
+  .filtros select { border: 1px solid var(--borde); border-radius: 6px; padding: 7px 9px; background: #fff; max-width: 260px; }
+  .filtros label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--suave); }
+  .btn-link { background: none; border: 0; color: var(--navy); text-decoration: underline; cursor: pointer; padding: 4px; font-size: 14px; }
+
+  .resumen { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; }
+  .chip {
+    background: #fff; border: 1px solid var(--borde); border-radius: 999px; padding: 5px 12px;
+    font-size: 13px; cursor: pointer;
+  }
+  .chip b { font-size: 14px; }
+  .chip.urg { border-color: var(--nogo); color: var(--nogo); }
+  .chip.go { border-color: var(--go); color: var(--go); }
+  .chip.activo { color: #fff; }
+  .chip.urg.activo { background: var(--nogo); }
+  .chip.go.activo { background: var(--go); }
+
+  /* ---------- Kanban ---------- */
+  .kanban {
+    display: flex; gap: 12px; padding: 4px 16px 24px; overflow-x: auto; align-items: flex-start;
+    scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  }
+  .columna {
+    flex: 0 0 290px; background: #E1E6EE; border-radius: 8px; padding: 8px; scroll-snap-align: start;
+    max-height: calc(100vh - 190px); display: flex; flex-direction: column;
+  }
+  .columna.sobre { outline: 2px dashed var(--navy); outline-offset: -2px; }
+  .columna h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--navy);
+    margin: 2px 4px 8px; display: flex; justify-content: space-between;
+  }
+  .columna h2 span { background: #fff; border-radius: 999px; padding: 0 8px; font-size: 12px; }
+  .columna .lista-tarjetas { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 40px; }
+  .vacio { color: var(--suave); font-size: 13px; text-align: center; padding: 10px; }
+
+  /* ---------- Tarjeta ---------- */
+  .tarjeta {
+    background: #fff; border-radius: 6px; border-left: 5px solid #9AA4B5; padding: 10px 10px 8px;
+    box-shadow: 0 1px 2px rgba(31,42,68,.08); cursor: pointer; position: relative;
+  }
+  .tarjeta:focus-visible { outline: 2px solid var(--navy); }
+  .tarjeta.go { border-left-color: var(--go); }
+  .tarjeta.revisar { border-left-color: var(--revisar); }
+  .tarjeta.nogo { border-left-color: var(--nogo); }
+  .tarjeta.go.destacada { box-shadow: 0 0 0 1px var(--go), 0 1px 3px rgba(31,42,68,.12); }
+  .tarjeta.urgente { box-shadow: 0 0 0 2px var(--nogo), 0 1px 3px rgba(31,42,68,.12); }
+  .tarjeta.arrastrando { opacity: .5; }
+  .t-sup { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  .t-nombre { font-weight: bold; font-size: 14px; margin: 2px 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .t-org { color: var(--suave); font-size: 13px; }
+  .t-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--suave); margin-top: 6px; }
+  .t-paso { font-size: 12px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #EEF1F5; color: var(--texto); }
+  .t-links { display: flex; gap: 12px; margin-top: 6px; font-size: 13px; }
+  .t-links a { text-decoration: none; font-weight: bold; }
+  .t-links a:hover { text-decoration: underline; }
+
+  .badge { display: inline-block; font-size: 11px; font-weight: bold; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+  .badge.go { background: var(--go-bg); color: var(--go); }
+  .badge.revisar { background: var(--revisar-bg); color: var(--revisar); }
+  .badge.nogo { background: var(--nogo-bg); color: var(--nogo); }
+  .badge.sin { background: #E9ECF1; color: var(--suave); }
+  .badge.urg { background: var(--nogo); color: #fff; }
+  .badge.vencido { background: #E9ECF1; color: var(--nogo); }
+  .badge.pts { background: #E9ECF1; color: var(--navy); }
+  .id { font-size: 11px; color: var(--suave); margin-left: auto; }
+
+  /* ---------- Lista ---------- */
+  .contenedor-lista { padding: 4px 16px 24px; }
+  .orden-movil { display: none; gap: 8px; margin-bottom: 8px; align-items: center; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(31,42,68,.08); }
+  th { background: var(--navy); color: #fff; text-align: left; font-size: 13px; padding: 9px 10px; white-space: nowrap; }
+  th.ordenable { cursor: pointer; user-select: none; }
+  th.ordenable:hover { background: #2C3A5C; }
+  td { padding: 9px 10px; border-top: 1px solid var(--fondo); vertical-align: top; font-size: 14px; }
+  tr.fila { cursor: pointer; }
+  tr.fila:hover td { background: #F6F8FB; }
+  tr.fila td:first-child { border-left: 5px solid #9AA4B5; }
+  tr.fila.go td:first-child { border-left-color: var(--go); }
+  tr.fila.revisar td:first-child { border-left-color: var(--revisar); }
+  tr.fila.nogo td:first-child { border-left-color: var(--nogo); }
+  tr.fila.urgente td { background: #FDF5F4; }
+  .celda-nombre b { display: block; }
+  .celda-nombre span { color: var(--suave); font-size: 13px; }
+  td.links a { display: inline-block; margin-right: 10px; font-weight: bold; text-decoration: none; }
+
+  /* ---------- Panel de detalle ---------- */
+  .velo { position: fixed; inset: 0; background: rgba(20,27,44,.55); z-index: 50; display: flex; justify-content: flex-end; }
+  .panel {
+    background: #fff; width: min(560px, 100%); height: 100%; overflow-y: auto; display: flex; flex-direction: column;
+    border-left: 6px solid #9AA4B5;
+  }
+  .panel.go { border-left-color: var(--go); }
+  .panel.revisar { border-left-color: var(--revisar); }
+  .panel.nogo { border-left-color: var(--nogo); }
+  .panel-cab { background: var(--navy); color: #fff; padding: 14px 16px; padding-top: max(14px, env(safe-area-inset-top)); position: sticky; top: 0; z-index: 1; }
+  .panel-cab h3 { margin: 4px 0 2px; font-size: 17px; }
+  .panel-cab .cerrar { float: right; margin-left: 10px; }
+  .panel-cuerpo { padding: 14px 16px 24px; }
+  .panel h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--navy); margin: 18px 0 8px; border-bottom: 1px solid var(--borde); padding-bottom: 4px; }
+  .panel .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .panel .badges .badge { font-size: 12px; }
+  .links-grandes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .links-grandes a {
+    background: #fff; color: var(--navy); border-radius: 6px; padding: 7px 12px; text-decoration: none; font-weight: bold; font-size: 14px;
+  }
+  dl.datos { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
+  dl.datos dt { color: var(--suave); }
+  dl.datos dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .fits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; font-size: 11px; color: var(--suave); }
+  .fits div b { display: block; font-size: 18px; color: var(--navy); }
+  form.editar label { display: block; font-size: 13px; color: var(--suave); margin: 10px 0 4px; }
+  form.editar select, form.editar input, form.editar textarea {
+    width: 100%; border: 1px solid var(--borde); border-radius: 6px; padding: 9px; background: #fff;
+  }
+  form.editar textarea { min-height: 110px; resize: vertical; }
+  .acciones { display: flex; gap: 8px; margin-top: 14px; position: sticky; bottom: 0; background: #fff; padding: 10px 0; }
+  .btn { border: 0; border-radius: 6px; padding: 10px 16px; cursor: pointer; font-weight: bold; }
+  .btn.primario { background: var(--navy); color: #fff; }
+  .btn.primario:disabled { opacity: .5; cursor: default; }
+  .btn.secundario { background: #E1E6EE; color: var(--navy); }
+
+  /* ---------- Acceso ---------- */
+  .acceso { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .acceso form { background: #fff; border-top: 6px solid var(--navy); border-radius: 8px; padding: 24px; width: min(380px, 100%); box-shadow: 0 2px 10px rgba(31,42,68,.12); }
+  .acceso h1 { color: var(--navy); font-size: 20px; margin: 0 0 6px; }
+  .acceso p { color: var(--suave); font-size: 14px; margin: 0 0 16px; }
+  .acceso input { width: 100%; border: 1px solid var(--borde); border-radius: 6px; padding: 10px; margin-bottom: 12px; }
+  .acceso .btn { width: 100%; }
+  .error { color: var(--nogo); font-size: 14px; margin-top: 10px; }
+
+  /* ---------- Avisos ---------- */
+  .aviso {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--navy); color: #fff;
+    padding: 10px 16px; border-radius: 6px; z-index: 80; font-size: 14px; max-width: 90vw; box-shadow: 0 2px 10px rgba(0,0,0,.2);
+  }
+  .aviso.mal { background: var(--nogo); }
+  .cargando { padding: 40px 16px; text-align: center; color: var(--suave); }
+
+  /* ---------- Celular ---------- */
+  @media (max-width: 720px) {
+    header h1 { font-size: 16px; }
+    .barra, .filtros, .resumen, .contenedor-lista { padding-left: 10px; padding-right: 10px; }
+    .kanban { padding-left: 10px; padding-right: 10px; }
+    .columna { flex-basis: 86vw; max-height: none; }
+    .columna .lista-tarjetas { overflow: visible; }
+    .filtros select { flex: none; width: calc(50% - 4px); min-width: 0; max-width: none; padding: 6px; font-size: 14px; }
+    .barra input[type=search] { flex-basis: 120px; }
+    .orden-movil { display: flex; }
+    table, thead, tbody, tr, td { display: block; }
+    thead { display: none; }
+    table { background: transparent; box-shadow: none; }
+    tr.fila { background: #fff; border-radius: 6px; margin-bottom: 8px; border-left: 5px solid #9AA4B5; box-shadow: 0 1px 2px rgba(31,42,68,.08); padding: 6px 0; }
+    tr.fila.go { border-left-color: var(--go); }
+    tr.fila.revisar { border-left-color: var(--revisar); }
+    tr.fila.nogo { border-left-color: var(--nogo); }
+    tr.fila.urgente { box-shadow: 0 0 0 2px var(--nogo); }
+    tr.fila td, tr.fila td:first-child { border: 0; padding: 3px 12px; background: transparent !important; }
+    td[data-l]::before { content: attr(data-l) ": "; color: var(--suave); font-size: 12px; }
+    dl.datos { grid-template-columns: 1fr; gap: 2px; }
+    dl.datos dd { margin-bottom: 8px; }
+    .panel { border-left-width: 0; border-top: 6px solid #9AA4B5; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Pantalla de acceso -->
+<section id="pantallaAcceso" class="acceso oculto">
+  <form id="formAcceso" autocomplete="off">
+    <h1>Radar de postulaciones</h1>
+    <p>Ingresá la clave del tablero. Se guarda en este dispositivo y no hace falta volver a ponerla.</p>
+    <input id="inputClave" type="password" placeholder="Clave" required autocomplete="current-password">
+    <button class="btn primario" type="submit">Entrar</button>
+    <div id="errorAcceso" class="error"></div>
+  </form>
+</section>
+
+<!-- Tablero -->
+<div id="app" class="oculto">
+  <header>
+    <h1>Radar de postulaciones <small id="subtitulo"></small></h1>
+    <button class="btn-h" id="btnRecargar" title="Volver a leer la planilla">↻ Actualizar</button>
+    <button class="btn-h" id="btnSalir" title="Olvidar la clave en este dispositivo">Salir</button>
+  </header>
+
+  <div class="barra">
+    <div class="segmentado" role="tablist">
+      <button id="vKanban" class="activo" type="button">Kanban</button>
+      <button id="vLista" type="button">Lista</button>
+    </div>
+    <input type="search" id="buscar" placeholder="Buscar por nombre, organismo, ID…">
+  </div>
+
+  <div class="filtros">
+    <select id="fRec"><option value="">Recomendación: todas</option></select>
+    <select id="fEje"><option value="">Eje temático: todos</option></select>
+    <select id="fLider"><option value="">Líder técnico: todos</option></select>
+    <select id="fTipo"><option value="">Tipo de cliente: todos</option></select>
+    <label class="check"><input type="checkbox" id="fOcultarCerrados"> Ocultar cerrados y descartados</label>
+    <button class="btn-link" id="btnLimpiar" type="button">Limpiar filtros</button>
+  </div>
+
+  <div class="resumen" id="resumen"></div>
+
+  <main id="vista"><div class="cargando">Cargando llamados…</div></main>
+</div>
+
+<div id="contenedorPanel"></div>
+<div id="aviso" class="aviso oculto"></div>
+
+<script>
+/* =========================================================
+   CONFIGURACIÓN: pegá acá la URL de la aplicación web de Apps Script
+   (la que termina en /exec). La URL no es secreta: sin la clave no da datos.
+   ========================================================= */
+const API_URL = 'PEGAR_AQUI_LA_URL_DE_APPS_SCRIPT';
+
+/* ---------- Constantes ---------- */
+const ESTADOS_DEFECTO = ['Detectado','Evaluado','Hay fit','En redacción','En revisión','Enviada','Adjudicada','No adjudicada','Descartado'];
+const LIDERES_DEFECTO = ['Melina','Agustín','Ambos'];
+const CERRADOS = ['Enviada','Adjudicada','No adjudicada','Descartado']; // no se marcan como urgentes
+const OCULTABLES = ['Adjudicada','No adjudicada','Descartado'];
+const DIAS_URGENTE = 7;
+const C = {
+  id: 'ID', deteccion: 'Fecha detección', fuente: 'Fuente', org: 'Organismo / Cliente', tipo: 'Tipo de cliente',
+  nombre: 'Nombre del llamado', link: 'Link al llamado', carpeta: 'Carpeta del llamado', idioma: 'Idioma',
+  pais: 'País / región', modalidad: 'Modalidad', deadline: 'Deadline', dias: 'Días restantes',
+  presupuesto: 'Presupuesto / honorarios', eje: 'Eje temático', total: 'Fit total (/25)',
+  excluyentes: 'Excluyentes sin cubrir', brechas: 'Brechas y asociados sugeridos', rec: 'Recomendación',
+  estado: 'Estado', lider: 'Líder técnico', formato: 'Formato de entrega', paso: 'Próximo paso',
+  responsable: 'Responsable', notas: 'Notas', actualizacion: 'Última actualización'
+};
+const FITS = [
+  ['Temática', 'Fit temática (1-5)'], ['Metodología', 'Fit metodología (1-5)'], ['Antecedentes', 'Fit antecedentes (1-5)'],
+  ['Requisitos', 'Fit requisitos formales (1-5)'], ['Logística', 'Fit logística (1-5)']
+];
+const LS_CLAVE = 'radarTablero.clave';
+const LS_PREFS = 'radarTablero.prefs';
+
+/* ---------- Estado ---------- */
+let filas = [];
+let listas = {};
+let generado = '';
+let prefs = { vista: 'kanban', orden: 'deadline', dir: 1, rec: '', eje: '', lider: '', tipo: '', ocultar: false, rapido: '' };
+let busqueda = '';
+let abierto = null;
+
+/* ---------- Almacenamiento local (con resguardo) ---------- */
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+let claveMemoria = null;
+function clave() { return lsGet(LS_CLAVE) || claveMemoria; }
+
+try { Object.assign(prefs, JSON.parse(lsGet(LS_PREFS) || '{}')); } catch (e) {}
+function guardarPrefs() { lsSet(LS_PREFS, JSON.stringify(prefs)); }
+
+/* ---------- Utilidades ---------- */
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function urlSegura(u) {
+  u = String(u || '').trim();
+  return /^https?:\/\//i.test(u) ? u : '';
+}
+function txt(v) { return v == null ? '' : String(v).trim(); }
+
+function parseFecha(v) {
+  v = txt(v);
+  let m = v.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  return null;
+}
+function fmtFecha(v) {
+  const d = parseFecha(v);
+  if (!d) return txt(v);
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+}
+function diasRestantes(f) {
+  const v = f[C.dias];
+  if (v !== '' && v != null && !isNaN(Number(v))) return Number(v);
+  const d = parseFecha(f[C.deadline]);
+  if (!d) return null;
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  return Math.round((d - hoy) / 86400000);
+}
+function puntaje(f) {
+  const n = Number(f[C.total]);
+  return txt(f[C.total]) !== '' && !isNaN(n) ? n : null;
+}
+function recomendacion(f) {
+  const r = txt(f[C.rec]).toLowerCase();
+  if (r === 'go') return 'Go';
+  if (r === 'revisar') return 'Revisar';
+  if (r === 'no-go' || r === 'no go' || r === 'nogo') return 'No-go';
+  const p = puntaje(f);
+  if (p == null) return '';
+  return p >= 19 ? 'Go' : p >= 14 ? 'Revisar' : 'No-go';
+}
+function claseRec(r) { return r === 'Go' ? 'go' : r === 'Revisar' ? 'revisar' : r === 'No-go' ? 'nogo' : ''; }
+function esUrgente(f) {
+  const d = diasRestantes(f);
+  return d != null && d >= 0 && d <= DIAS_URGENTE && CERRADOS.indexOf(txt(f[C.estado])) < 0;
+}
+function esGoActivo(f) { return recomendacion(f) === 'Go' && OCULTABLES.indexOf(txt(f[C.estado])) < 0; }
+
+function badgeRec(r) { return r ? `<span class="badge ${claseRec(r)}">${esc(r)}</span>` : '<span class="badge sin">Sin evaluar</span>'; }
+function badgeDias(f) {
+  const d = diasRestantes(f);
+  if (d == null) return '';
+  if (d < 0) return `<span class="badge vencido">Venció hace ${-d} d</span>`;
+  if (esUrgente(f)) return `<span class="badge urg">${d === 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : 'Vence en ' + d + ' d'}</span>`;
+  return `<span class="badge sin">${d} d</span>`;
+}
+function badgePts(f) { const p = puntaje(f); return p == null ? '' : `<span class="badge pts">${p}/25</span>`; }
+
+function estados() { return (listas['Estado'] && listas['Estado'].length) ? listas['Estado'] : ESTADOS_DEFECTO; }
+function lideres() { return (listas['Líder técnico'] && listas['Líder técnico'].length) ? listas['Líder técnico'] : LIDERES_DEFECTO; }
+
+function aviso(msg, mal) {
+  const a = $('aviso');
+  a.textContent = msg;
+  a.className = 'aviso' + (mal ? ' mal' : '');
+  clearTimeout(aviso.t);
+  aviso.t = setTimeout(() => a.classList.add('oculto'), mal ? 6000 : 2500);
+}
+
+/* ---------- API ---------- */
+async function api(cuerpo) {
+  if (!API_URL || API_URL.indexOf('PEGAR_AQUI') === 0) throw new Error('Falta configurar API_URL en index.html.');
+  // Cuerpo como texto plano: evita la verificación CORS previa que Apps Script no admite.
+  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ clave: clave() }, cuerpo)) });
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error('La API no respondió bien. Revisá que la aplicación web esté implementada con acceso para "Cualquier usuario".'); }
+  if (!j.ok) { const e = new Error(j.error || 'Error desconocido'); e.codigo = j.codigo; throw e; }
+  return j;
+}
+
+async function cargar(silencioso) {
+  if (!silencioso) $('vista').innerHTML = '<div class="cargando">Cargando llamados…</div>';
+  try {
+    const j = await api({ accion: 'leer' });
+    filas = j.filas || [];
+    listas = j.listas || {};
+    generado = j.generado || '';
+    llenarFiltros();
+    render();
+    return true;
+  } catch (e) {
+    if (e.codigo === 'CLAVE') { salir('La clave no es válida (¿la cambiaron?). Ingresala de nuevo.'); return false; }
+    $('vista').innerHTML = `<div class="cargando">No se pudo leer la planilla: ${esc(e.message)}</div>`;
+    return false;
+  }
+}
+
+async function guardar(id, cambios) {
+  try {
+    const j = await api({ accion: 'actualizar', id: id, cambios: cambios });
+    const i = filas.findIndex(f => txt(f[C.id]) === id);
+    if (i >= 0) filas[i] = j.fila;
+    render();
+    aviso('Guardado en la planilla ✓');
+    return j.fila;
+  } catch (e) {
+    if (e.codigo === 'CLAVE') { salir('La clave no es válida. Ingresala de nuevo.'); return null; }
+    aviso('No se guardó: ' + e.message, true);
+    render();
+    return null;
+  }
+}
+
+/* ---------- Acceso ---------- */
+function mostrarAcceso(msg) {
+  $('app').classList.add('oculto');
+  $('pantallaAcceso').classList.remove('oculto');
+  $('errorAcceso').textContent = msg || '';
+  $('inputClave').value = '';
+  setTimeout(() => $('inputClave').focus(), 50);
+}
+function salir(msg) {
+  lsDel(LS_CLAVE); claveMemoria = null; filas = [];
+  cerrarPanel();
+  mostrarAcceso(msg);
+}
+$('formAcceso').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const k = $('inputClave').value.trim();
+  if (!k) return;
+  $('errorAcceso').textContent = 'Verificando…';
+  claveMemoria = k;
+  lsSet(LS_CLAVE, k);
+  try {
+    const j = await api({ accion: 'leer' });
+    filas = j.filas || []; listas = j.listas || {}; generado = j.generado || '';
+    $('pantallaAcceso').classList.add('oculto');
+    $('app').classList.remove('oculto');
+    llenarFiltros(); render();
+  } catch (e) {
+    lsDel(LS_CLAVE); claveMemoria = null;
+    $('errorAcceso').textContent = e.codigo === 'CLAVE' ? 'Clave incorrecta.' : e.message;
+  }
+});
+$('btnSalir').addEventListener('click', () => { if (confirm('¿Olvidar la clave en este dispositivo?')) salir(); });
+$('btnRecargar').addEventListener('click', async () => { if (await cargar(true)) aviso('Datos actualizados'); });
+
+/* ---------- Filtros ---------- */
+function valoresUnicos(col, base) {
+  const s = new Set(base || []);
+  filas.forEach(f => { const v = txt(f[col]); if (v) s.add(v); });
+  return Array.from(s);
+}
+function llenarSelect(id, etiqueta, valores, actual) {
+  const sel = $(id);
+  sel.innerHTML = `<option value="">${esc(etiqueta)}</option>` +
+    valores.map(v => `<option value="${esc(v)}"${v === actual ? ' selected' : ''}>${esc(v)}</option>`).join('');
+}
+function llenarFiltros() {
+  llenarSelect('fRec', 'Recomendación: todas', ['Go', 'Revisar', 'No-go', 'Sin evaluar'], prefs.rec);
+  llenarSelect('fEje', 'Eje temático: todos', valoresUnicos(C.eje, listas['Eje temático']), prefs.eje);
+  llenarSelect('fLider', 'Líder técnico: todos', valoresUnicos(C.lider, lideres()).concat(['Sin asignar']), prefs.lider);
+  llenarSelect('fTipo', 'Tipo de cliente: todos', valoresUnicos(C.tipo, listas['Tipo de cliente']), prefs.tipo);
+  $('fOcultarCerrados').checked = !!prefs.ocultar;
+}
+[['fRec', 'rec'], ['fEje', 'eje'], ['fLider', 'lider'], ['fTipo', 'tipo']].forEach(([id, k]) => {
+  $(id).addEventListener('change', e => { prefs[k] = e.target.value; guardarPrefs(); render(); });
+});
+$('fOcultarCerrados').addEventListener('change', e => { prefs.ocultar = e.target.checked; guardarPrefs(); render(); });
+$('buscar').addEventListener('input', e => { busqueda = e.target.value.trim().toLowerCase(); render(); });
+$('btnLimpiar').addEventListener('click', () => {
+  Object.assign(prefs, { rec: '', eje: '', lider: '', tipo: '', ocultar: false, rapido: '' });
+  busqueda = ''; $('buscar').value = '';
+  guardarPrefs(); llenarFiltros(); render();
+});
+
+function filtradas() {
+  return filas.filter(f => {
+    const r = recomendacion(f);
+    if (prefs.rec && (prefs.rec === 'Sin evaluar' ? r !== '' : r !== prefs.rec)) return false;
+    if (prefs.eje && txt(f[C.eje]) !== prefs.eje) return false;
+    if (prefs.lider && (prefs.lider === 'Sin asignar' ? txt(f[C.lider]) !== '' : txt(f[C.lider]) !== prefs.lider)) return false;
+    if (prefs.tipo && txt(f[C.tipo]) !== prefs.tipo) return false;
+    if (prefs.ocultar && OCULTABLES.indexOf(txt(f[C.estado])) >= 0) return false;
+    if (prefs.rapido === 'urgentes' && !esUrgente(f)) return false;
+    if (prefs.rapido === 'go' && !esGoActivo(f)) return false;
+    if (busqueda) {
+      const t = [f[C.id], f[C.nombre], f[C.org], f[C.pais], f[C.fuente], f[C.notas], f[C.paso], f[C.responsable]].map(txt).join(' ').toLowerCase();
+      if (t.indexOf(busqueda) < 0) return false;
+    }
+    return true;
+  });
+}
+
+function ordenar(lista) {
+  const dir = prefs.dir;
+  return lista.slice().sort((a, b) => {
+    let va, vb;
+    if (prefs.orden === 'puntaje') { va = puntaje(a); vb = puntaje(b); }
+    else { va = parseFecha(a[C.deadline]); vb = parseFecha(b[C.deadline]); va = va && va.getTime(); vb = vb && vb.getTime(); }
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;   // los vacíos siempre al final
+    if (vb == null) return -1;
+    return (va - vb) * dir;
+  });
+}
+
+/* ---------- Render ---------- */
+function render() {
+  $('vKanban').classList.toggle('activo', prefs.vista === 'kanban');
+  $('vLista').classList.toggle('activo', prefs.vista === 'lista');
+  $('subtitulo').textContent = generado ? 'Leído ' + generado.replace('T', ' ').slice(0, 16) : '';
+
+  const visibles = filtradas();
+  const urg = filas.filter(esUrgente).length;
+  const go = filas.filter(esGoActivo).length;
+  $('resumen').innerHTML =
+    `<span class="chip" style="cursor:default"><b>${visibles.length}</b> de ${filas.length} llamados</span>` +
+    `<button class="chip urg${prefs.rapido === 'urgentes' ? ' activo' : ''}" data-rapido="urgentes"><b>${urg}</b> vencen en ${DIAS_URGENTE} días o menos</button>` +
+    `<button class="chip go${prefs.rapido === 'go' ? ' activo' : ''}" data-rapido="go"><b>${go}</b> Go activos</button>`;
+  $('resumen').querySelectorAll('[data-rapido]').forEach(b => b.addEventListener('click', () => {
+    prefs.rapido = prefs.rapido === b.dataset.rapido ? '' : b.dataset.rapido; guardarPrefs(); render();
+  }));
+
+  if (prefs.vista === 'lista') renderLista(visibles); else renderKanban(visibles);
+}
+
+function tarjeta(f) {
+  const r = recomendacion(f);
+  const clases = ['tarjeta', claseRec(r)];
+  if (esUrgente(f)) clases.push('urgente');
+  if (r === 'Go') clases.push('destacada');
+  const link = urlSegura(f[C.link]), carpeta = urlSegura(f[C.carpeta]);
+  return `<article class="${clases.join(' ')}" tabindex="0" draggable="true" data-id="${esc(f[C.id])}">
+    <div class="t-sup">${badgeRec(r)}${badgePts(f)}${badgeDias(f)}<span class="id">${esc(f[C.id])}</span></div>
+    <div class="t-nombre">${esc(f[C.nombre]) || '<i>Sin nombre</i>'}</div>
+    <div class="t-org">${esc(f[C.org])}</div>
+    <div class="t-meta">
+      ${f[C.deadline] ? `<span>📅 ${esc(fmtFecha(f[C.deadline]))}</span>` : ''}
+      ${txt(f[C.lider]) ? `<span>👤 ${esc(f[C.lider])}</span>` : ''}
+      ${txt(f[C.eje]) ? `<span>${esc(f[C.eje])}</span>` : ''}
+    </div>
+    ${txt(f[C.paso]) ? `<div class="t-paso"><b>Próximo paso:</b> ${esc(f[C.paso])}</div>` : ''}
+    ${(link || carpeta) ? `<div class="t-links">
+      ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Llamado ↗</a>` : ''}
+      ${carpeta ? `<a href="${esc(carpeta)}" target="_blank" rel="noopener noreferrer">Carpeta Drive ↗</a>` : ''}
+    </div>` : ''}
+  </article>`;
+}
+
+function renderKanban(visibles) {
+  const cols = estados().slice();
+  if (prefs.ocultar) for (let i = cols.length - 1; i >= 0; i--) if (OCULTABLES.indexOf(cols[i]) >= 0) cols.splice(i, 1);
+  const sinEstado = visibles.filter(f => estados().indexOf(txt(f[C.estado])) < 0);
+  const grupos = cols.map(e => ({ estado: e, items: visibles.filter(f => txt(f[C.estado]) === e) }));
+  if (sinEstado.length) grupos.unshift({ estado: '', items: sinEstado });
+
+  const ordenK = l => l.slice().sort((a, b) => {
+    // urgentes primero, después por deadline
+    const ua = esUrgente(a) ? 0 : 1, ub = esUrgente(b) ? 0 : 1;
+    if (ua !== ub) return ua - ub;
+    const da = parseFecha(a[C.deadline]), db = parseFecha(b[C.deadline]);
+    if (!da && !db) return 0; if (!da) return 1; if (!db) return -1;
+    return da - db;
+  });
+
+  $('vista').innerHTML = `<div class="kanban">${grupos.map(g => `
+    <section class="columna" data-estado="${esc(g.estado)}">
+      <h2>${esc(g.estado || 'Sin estado')} <span>${g.items.length}</span></h2>
+      <div class="lista-tarjetas">${g.items.length ? ordenK(g.items).map(tarjeta).join('') : '<div class="vacio">—</div>'}</div>
+    </section>`).join('')}</div>`;
+
+  activarTarjetas();
+  activarArrastre();
+}
+
+function renderLista(visibles) {
+  const flecha = k => prefs.orden === k ? (prefs.dir === 1 ? ' ▲' : ' ▼') : '';
+  const filasHtml = ordenar(visibles).map(f => {
+    const r = recomendacion(f);
+    const link = urlSegura(f[C.link]), carpeta = urlSegura(f[C.carpeta]);
+    return `<tr class="fila ${claseRec(r)}${esUrgente(f) ? ' urgente' : ''}" data-id="${esc(f[C.id])}" tabindex="0">
+      <td data-l="Deadline">${esc(fmtFecha(f[C.deadline])) || '—'} ${badgeDias(f)}</td>
+      <td data-l="Puntaje">${puntaje(f) == null ? '—' : puntaje(f) + '/25'} ${badgeRec(r)}</td>
+      <td class="celda-nombre"><b>${esc(f[C.nombre])}</b><span>${esc(f[C.org])}</span></td>
+      <td data-l="Estado">${esc(f[C.estado]) || '—'}</td>
+      <td data-l="Líder">${esc(f[C.lider]) || '—'}</td>
+      <td data-l="Próximo paso">${esc(f[C.paso]) || '—'}</td>
+      <td class="links">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Llamado ↗</a>` : ''}${carpeta ? `<a href="${esc(carpeta)}" target="_blank" rel="noopener noreferrer">Drive ↗</a>` : ''}</td>
+    </tr>`;
+  }).join('');
+
+  $('vista').innerHTML = `<div class="contenedor-lista">
+    <div class="orden-movil">Ordenar por
+      <select id="ordenSel">
+        <option value="deadline:1"${prefs.orden === 'deadline' && prefs.dir === 1 ? ' selected' : ''}>Deadline (más cercano)</option>
+        <option value="deadline:-1"${prefs.orden === 'deadline' && prefs.dir === -1 ? ' selected' : ''}>Deadline (más lejano)</option>
+        <option value="puntaje:-1"${prefs.orden === 'puntaje' && prefs.dir === -1 ? ' selected' : ''}>Puntaje (mayor)</option>
+        <option value="puntaje:1"${prefs.orden === 'puntaje' && prefs.dir === 1 ? ' selected' : ''}>Puntaje (menor)</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr>
+        <th class="ordenable" data-orden="deadline">Deadline${flecha('deadline')}</th>
+        <th class="ordenable" data-orden="puntaje">Puntaje${flecha('puntaje')}</th>
+        <th>Llamado</th><th>Estado</th><th>Líder</th><th>Próximo paso</th><th>Links</th>
+      </tr></thead>
+      <tbody>${filasHtml || '<tr><td colspan="7" class="vacio">No hay llamados con estos filtros.</td></tr>'}</tbody>
+    </table></div>`;
+
+  $('vista').querySelectorAll('th[data-orden]').forEach(th => th.addEventListener('click', () => {
+    const k = th.dataset.orden;
+    if (prefs.orden === k) prefs.dir = -prefs.dir;
+    else { prefs.orden = k; prefs.dir = k === 'puntaje' ? -1 : 1; }
+    guardarPrefs(); render();
+  }));
+  $('ordenSel').addEventListener('change', e => {
+    const [k, d] = e.target.value.split(':'); prefs.orden = k; prefs.dir = Number(d); guardarPrefs(); render();
+  });
+  activarTarjetas();
+}
+
+function activarTarjetas() {
+  $('vista').querySelectorAll('[data-id]').forEach(el => {
+    el.addEventListener('click', e => { if (e.target.closest('a')) return; abrirPanel(el.dataset.id); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') abrirPanel(el.dataset.id); });
+  });
+}
+
+/* ---------- Arrastrar para cambiar estado (computadora) ---------- */
+function activarArrastre() {
+  let idArrastrado = null;
+  $('vista').querySelectorAll('.tarjeta').forEach(t => {
+    t.addEventListener('dragstart', e => { idArrastrado = t.dataset.id; t.classList.add('arrastrando'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', idArrastrado); });
+    t.addEventListener('dragend', () => t.classList.remove('arrastrando'));
+  });
+  $('vista').querySelectorAll('.columna').forEach(col => {
+    col.addEventListener('dragover', e => { if (col.dataset.estado) { e.preventDefault(); col.classList.add('sobre'); } });
+    col.addEventListener('dragleave', () => col.classList.remove('sobre'));
+    col.addEventListener('drop', e => {
+      e.preventDefault(); col.classList.remove('sobre');
+      const id = idArrastrado || e.dataTransfer.getData('text/plain');
+      const nuevo = col.dataset.estado;
+      const f = filas.find(x => txt(x[C.id]) === id);
+      if (!f || !nuevo || txt(f[C.estado]) === nuevo) return;
+      f[C.estado] = nuevo; render();          // cambio optimista
+      guardar(id, { 'Estado': nuevo }).then(r => { if (!r) cargar(true); });
+    });
+  });
+}
+
+/* ---------- Panel de detalle y edición ---------- */
+function opciones(valores, actual, conVacio) {
+  const vs = valores.slice();
+  if (actual && vs.indexOf(actual) < 0) vs.unshift(actual);
+  return (conVacio ? '<option value="">— Sin asignar —</option>' : '') +
+    vs.map(v => `<option value="${esc(v)}"${v === actual ? ' selected' : ''}>${esc(v)}</option>`).join('');
+}
+function dato(et, v) { v = txt(v); return v ? `<dt>${esc(et)}</dt><dd>${esc(v)}</dd>` : ''; }
+
+function abrirPanel(id) {
+  const f = filas.find(x => txt(x[C.id]) === id);
+  if (!f) return;
+  abierto = id;
+  const r = recomendacion(f);
+  const link = urlSegura(f[C.link]), carpeta = urlSegura(f[C.carpeta]);
+  const responsables = valoresUnicos(C.responsable, lideres().concat(['Melina y Agustín']));
+
+  $('contenedorPanel').innerHTML = `<div class="velo" id="velo">
+    <aside class="panel ${claseRec(r)}" role="dialog" aria-modal="true" aria-label="Detalle del llamado">
+      <div class="panel-cab">
+        <button class="btn-h cerrar" id="btnCerrar" aria-label="Cerrar">✕</button>
+        <small>${esc(f[C.id])} · ${esc(f[C.org])}</small>
+        <h3>${esc(f[C.nombre])}</h3>
+        <div class="badges">${badgeRec(r)}${badgePts(f)}${badgeDias(f)}</div>
+        ${(link || carpeta) ? `<div class="links-grandes">
+          ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Abrir llamado ↗</a>` : ''}
+          ${carpeta ? `<a href="${esc(carpeta)}" target="_blank" rel="noopener noreferrer">Carpeta de Drive ↗</a>` : ''}
+        </div>` : ''}
+      </div>
+      <div class="panel-cuerpo">
+        <h4>Gestión</h4>
+        <form class="editar" id="formEditar">
+          <label for="eEstado">Estado</label>
+          <select id="eEstado">${opciones(estados(), txt(f[C.estado]), !txt(f[C.estado]))}</select>
+          <label for="eLider">Líder técnico</label>
+          <select id="eLider">${opciones(lideres(), txt(f[C.lider]), true)}</select>
+          <label for="ePaso">Próximo paso</label>
+          <input id="ePaso" type="text" value="${esc(f[C.paso])}">
+          <label for="eResp">Responsable</label>
+          <input id="eResp" type="text" list="dlResp" value="${esc(f[C.responsable])}">
+          <datalist id="dlResp">${responsables.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+          <label for="eNotas">Notas</label>
+          <textarea id="eNotas">${esc(f[C.notas])}</textarea>
+          <div class="acciones">
+            <button class="btn primario" id="btnGuardar" type="submit" disabled>Guardar cambios</button>
+            <button class="btn secundario" type="button" id="btnCancelar">Cerrar</button>
+          </div>
+        </form>
+
+        <h4>Puntaje</h4>
+        <div class="fits">${FITS.map(([et, col]) => `<div><b>${esc(txt(f[col]) || '–')}</b>${esc(et)}</div>`).join('')}</div>
+
+        <h4>Datos del llamado</h4>
+        <dl class="datos">
+          ${dato('Deadline', fmtFecha(f[C.deadline]))}
+          ${dato('Tipo de cliente', f[C.tipo])}
+          ${dato('Eje temático', f[C.eje])}
+          ${dato('País / región', f[C.pais])}
+          ${dato('Modalidad', f[C.modalidad])}
+          ${dato('Idioma', f[C.idioma])}
+          ${dato('Presupuesto', f[C.presupuesto])}
+          ${dato('Formato de entrega', f[C.formato])}
+          ${dato('Excluyentes sin cubrir', f[C.excluyentes])}
+          ${dato('Brechas y asociados', f[C.brechas])}
+          ${dato('Fuente', f[C.fuente])}
+          ${dato('Detectado', fmtFecha(f[C.deteccion]))}
+          ${dato('Última actualización', fmtFecha(f[C.actualizacion]))}
+        </dl>
+      </div>
+    </aside></div>`;
+
+  const campos = { 'Estado': 'eEstado', 'Líder técnico': 'eLider', 'Próximo paso': 'ePaso', 'Responsable': 'eResp', 'Notas': 'eNotas' };
+  const originales = {};
+  Object.keys(campos).forEach(k => originales[k] = txt(f[k]));
+  const cambios = () => {
+    const c = {};
+    Object.keys(campos).forEach(k => { const v = $(campos[k]).value.trim(); if (v !== originales[k]) c[k] = v; });
+    return c;
+  };
+  const sucio = () => Object.keys(cambios()).length > 0;
+  Object.values(campos).forEach(idc => $(idc).addEventListener('input', () => { $('btnGuardar').disabled = !sucio(); }));
+
+  $('formEditar').addEventListener('submit', async e => {
+    e.preventDefault();
+    const c = cambios();
+    if (!Object.keys(c).length) return;
+    $('btnGuardar').disabled = true; $('btnGuardar').textContent = 'Guardando…';
+    const nueva = await guardar(id, c);
+    if (nueva) cerrarPanel();
+    else { $('btnGuardar').disabled = false; $('btnGuardar').textContent = 'Guardar cambios'; }
+  });
+  const intentarCerrar = () => { if (!sucio() || confirm('Hay cambios sin guardar. ¿Cerrar igual?')) cerrarPanel(); };
+  $('btnCerrar').addEventListener('click', intentarCerrar);
+  $('btnCancelar').addEventListener('click', intentarCerrar);
+  $('velo').addEventListener('click', e => { if (e.target.id === 'velo') intentarCerrar(); });
+  document.addEventListener('keydown', escPanel);
+  document.body.style.overflow = 'hidden';
+}
+function escPanel(e) { if (e.key === 'Escape' && $('btnCerrar')) $('btnCerrar').click(); }
+function cerrarPanel() {
+  abierto = null;
+  $('contenedorPanel').innerHTML = '';
+  document.removeEventListener('keydown', escPanel);
+  document.body.style.overflow = '';
+}
+
+/* ---------- Vista ---------- */
+$('vKanban').addEventListener('click', () => { prefs.vista = 'kanban'; guardarPrefs(); render(); });
+$('vLista').addEventListener('click', () => { prefs.vista = 'lista'; guardarPrefs(); render(); });
+
+/* ---------- Inicio ---------- */
+(async function iniciar() {
+  if (!clave()) { mostrarAcceso(); return; }
+  $('app').classList.remove('oculto');
+  llenarFiltros();
+  await cargar();
+})();
+</script>
+</body>
+</html>
